@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Honda 350</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans Thai', sans-serif; background-color: #0b0f19; color: #f8fafc; }
+        .admin-only { display: none; }
+        body.is-admin .admin-only { display: block; }
+        body.is-admin .admin-inline { display: inline-block; }
+        body:not(.is-admin) .admin-inline { display: none; }
+        .loading-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(11, 15, 25, 0.9); z-index: 9999; justify-content: center; items-center: center; }
+        .loading-overlay.active { display: flex; }
+        .scrollbar-none::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="p-3 md:p-6">
+
+    <div id="loading" class="loading-overlay">
+        <div class="bg-gray-800 text-white border border-gray-700 px-5 py-3 rounded-xl shadow-2xl flex items-center space-x-3 text-sm font-semibold">
+            <span class="animate-spin h-5 w-5 border-2 border-red-500 border-t-transparent rounded-full"></span>
+            <span>กำลังซิงค์ฐานข้อมูลคลาวด์ Google Sheets...</span>
+        </div>
+    </div>
+
+    <div class="max-w-[1600px] mx-auto">
+        <header class="flex flex-col md:flex-row justify-between items-center bg-gray-900 border border-gray-800 p-5 rounded-2xl shadow-xl mb-6 border-b-4 border-red-600">
+            <div class="flex items-center space-x-4 mb-4 md:mb-0">
+                <div class="bg-red-600 text-white p-2.5 rounded-full font-bold text-lg shadow-md shadow-red-950">H350</div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-wide text-white">Service Honda 350</h1>
+                    <p class="text-xs text-gray-400 font-medium">ระบบประเมินราคาค่าใช้จ่ายในการดูแลรักษารถจักรยานยนต์</p>
+                </div>
+            </div>
+            <div class="text-right flex items-center space-x-3 bg-gray-800/90 p-2.5 rounded-xl border border-gray-700">
+                <div class="text-left">
+                    <p class="text-[10px] text-gray-400 font-bold">ระดับสิทธิ์ปัจจุบัน</p>
+                    <p id="roleStatus" class="text-xs font-bold text-yellow-400">👤 USER</p>
+                </div>
+                <button id="authBtn" onclick="toggleAdminMode()" class="bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold py-1.5 px-3 rounded-lg transition-all cursor-pointer shadow">
+                    🔓 โหมด Admin
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <div class="lg:col-span-4 space-y-6">
+                
+                <div class="bg-gray-900 p-4 rounded-2xl shadow-lg border border-gray-800 admin-only">
+                    <div class="flex justify-between items-center mb-2.5">
+                        <h2 id="masterFormTitle" class="text-sm font-bold text-red-400 flex items-center">🛠️ [Admin] 1. เพิ่มอะไหล่เข้าคลังหลัก</h2>
+                        <button id="cancelEditMasterBtn" type="button" onclick="cancelEditMasterPart()" class="hidden bg-gray-700 hover:bg-gray-600 text-white text-[10px] px-2 py-0.5 rounded-md">ยกเลิกการแก้ไข</button>
+                    </div>
+                    <form id="masterForm" class="grid grid-cols-2 gap-2 text-xs text-white">
+                        <input type="hidden" id="editingMasterId" value="">
+                        <div class="col-span-2">
+                            <input type="text" id="mCode" required class="w-full p-2 bg-gray-800 border border-gray-700 rounded-xl focus:outline-none focus:border-red-500 font-mono" placeholder="รหัสอะไหล่ เช่น 15410-MCJ-003">
+                        </div>
+                        <div class="col-span-2">
+                            <input type="text" id="mName" required class="w-full p-2 bg-gray-800 border border-gray-700 rounded-xl focus:outline-none focus:border-red-500" placeholder="ชื่ออะไหล่">
+                        </div>
+                        <div>
+                            <input type="number" id="mPrice" required min="0" step="0.01" class="w-full p-2 bg-gray-800 border border-gray-700 rounded-xl focus:outline-none focus:border-red-500 font-bold" placeholder="ราคาตั้งต้น (บาท)">
+                        </div>
+                        <div>
+                            <select id="mCategory" class="w-full p-2 bg-gray-800 border border-gray-700 rounded-xl focus:outline-none focus:border-red-500 font-semibold text-gray-200">
+                                <option value="น้ำมัน">น้ำมัน</option>
+                                <option value="ชุดข้าง">ชุดข้าง</option>
+                                <option value="เครื่องยนต์">เครื่องยนต์</option>
+                                <option value="เบรก">เบรก</option>
+                                <option value="อื่นๆ">อื่นๆ</option>
+                            </select>
+                        </div>
+                        <button type="submit" id="submitMasterBtn" class="col-span-2 w-full mt-1 bg-red-600 font-bold py-2 rounded-xl cursor-pointer hover:bg-red-500 transition-colors">💾 บันทึกอะไหล่ใหม่</button>
+                    </form>
+                </div>
+
+                <div class="bg-gray-900 p-4 rounded-2xl shadow-lg border border-gray-800 admin-only">
+                    <div class="flex justify-between items-center mb-2.5">
+                        <h2 id="packageFormTitle" class="text-sm font-bold text-orange-400 flex items-center">📦 [Admin] 2. สร้างเซ็ตเช็คระยะใหม่</h2>
+                        <button id="cancelEditPkgBtn" type="button" onclick="cancelEditPackage()" class="hidden bg-gray-700 hover:bg-gray-600 text-white text-[10px] px-2 py-0.5 rounded-md">ยกเลิกการแก้ไข</button>
+                    </div>
+                    <form id="packageForm" class="space-y-2 text-xs text-white">
+                        <input type="hidden" id="editingPackageId" value="">
+                        <input type="text" id="pName" required class="w-full p-2 bg-gray-800 border border-gray-700 rounded-xl focus:outline-none focus:border-orange-500" placeholder="ชื่อเซ็ต เช่น ระยะใหญ่ 20,000 กม.">
+                        <input type="text" id="pDesc" class="w-full p-2 bg-gray-800 border border-gray-700 rounded-xl focus:outline-none focus:border-orange-500" placeholder="คำอธิบายสั้นๆ">
+                        
+                        <div class="text-[11px] font-bold text-gray-400 mt-2">เลือกอะไหล่และระบุจำนวนในเซ็ต:</div>
+                        <div id="packagePartsCheckbox" class="border border-gray-800 rounded-xl p-2 max-h-40 overflow-y-auto space-y-1.5 bg-gray-950">
+                            </div>
+                        
+                        <button type="submit" id="submitPkgBtn" class="w-full bg-orange-600 text-white font-bold py-2 rounded-xl cursor-pointer hover:bg-orange-700 shadow-sm transition-colors">
+                            ➕ บันทึกเซ็ตลงระบบคลาวด์
+                        </button>
+                    </form>
+                </div>
+
+                <div class="bg-gray-900 p-4 rounded-2xl shadow-lg border border-gray-800 flex flex-col h-[480px]">
+                    <h2 class="text-sm font-bold text-gray-100 mb-3 flex items-center">🔍 คลังอะไหล่แยกหมวดหมู่</h2>
+                    
+                    <div class="flex space-x-1 p-1 bg-gray-950 rounded-xl mb-3 text-[11px] font-bold overflow-x-auto overflow-y-hidden max-h-none whitespace-nowrap scrollbar-none" style="-ms-overflow-style: none; scrollbar-width: none;">
+                        <button onclick="switchCategory('ทั้งหมด')" id="tab-ทั้งหมด" class="category-tab px-3 py-1.5 rounded-lg text-white bg-red-600 transition-colors cursor-pointer">ทั้งหมด</button>
+                        <button onclick="switchCategory('น้ำมัน')" id="tab-น้ำมัน" class="category-tab px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-colors cursor-pointer">น้ำมัน</button>
+                        <button onclick="switchCategory('ชุดข้าง')" id="tab-ชุดข้าง" class="category-tab px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-colors cursor-pointer">ชุดข้าง</button>
+                        <button onclick="switchCategory('เครื่องยนต์')" id="tab-เครื่องยนต์" class="category-tab px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-colors cursor-pointer">เครื่องยนต์</button>
+                        <button onclick="switchCategory('เบรก')" id="tab-เบรก" class="category-tab px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-colors cursor-pointer">เบรก</button>
+                        <button onclick="switchCategory('อื่นๆ')" id="tab-อื่นๆ" class="category-tab px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-colors cursor-pointer">อื่นๆ</button>
+                    </div>
+
+                    <input type="text" id="searchInput" class="w-full p-2.5 mb-3 bg-gray-800 border border-gray-700 rounded-xl text-xs text-white focus:outline-none focus:border-red-500 font-medium" placeholder="พิมพ์ค้นหารหัส หรือ ชื่ออะไหล่ด่วน...">
+                    
+                    <div class="overflow-y-auto flex-1 border border-gray-800 rounded-xl text-xs bg-gray-950">
+                        <table class="w-full text-left">
+                            <tbody id="masterTableBody" class="divide-y divide-gray-800 text-gray-300"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-3">
+                <div class="bg-gray-900 p-4 rounded-2xl shadow-xl border border-gray-800 flex flex-col h-full min-h-[480px]">
+                    <div class="mb-3 border-b border-gray-800 pb-2">
+                        <h2 class="text-sm font-black text-orange-400 flex items-center tracking-wide">📦 เซ็ตเช็คระยะตามรอบ</h2>
+                        <p class="text-[10px] text-gray-400 font-medium mt-0.5">กดเลือกเพื่อดึงรายการเข้าบิล</p>
+                    </div>
+                    <div class="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[500px] lg:max-h-none" id="packageArea">
+                        </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-5">
+                <div class="bg-gray-900 p-5 rounded-2xl shadow-lg border border-gray-800 flex flex-col justify-between h-full min-h-[480px]">
+                    <div>
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
+                            <h2 class="text-md font-bold text-gray-100 flex items-center">🧾 รายการคำนวณในบิลปัจจุบัน</h2>
+                            <div class="flex items-center space-x-2 text-xs">
+                                <label class="font-bold text-gray-400">ส่วนลดบิล (%):</label>
+                                <input type="number" id="billDiscount" min="0" max="100" class="w-14 p-1 bg-gray-800 border border-gray-700 rounded-lg text-center font-bold text-red-500 focus:outline-none text-sm">
+                                <button onclick="clearBill()" class="bg-gray-800 hover:bg-gray-700 text-red-400 px-2 py-1 rounded-lg font-bold cursor-pointer border border-gray-700 text-[11px] transition-colors">ล้างบิล</button>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto border border-gray-800 rounded-xl mb-4 bg-gray-950 max-h-[280px] lg:max-h-[520px] overflow-y-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-gray-800 text-gray-100 border-b border-gray-700 sticky top-0 font-bold">
+                                    <tr>
+                                        <th class="p-3">อะไหล่</th>
+                                        <th class="p-3 text-center" style="width: 65px;">จำนวน</th>
+                                        <th class="p-3 text-right" style="width: 90px;">ราคา/ชิ้น</th>
+                                        <th class="p-3 text-right" style="width: 100px;">รวม (บาท)</th>
+                                        <th class="p-3 text-center" style="width: 40px;">ลบ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="billTableBody" class="divide-y divide-gray-800 text-gray-200 font-medium"></tbody>
+                            </table>
+                            <div id="emptyCartMessage" class="text-center py-16 text-gray-500 text-xs font-semibold">ไม่มีอะไหล่ในบิล เลือกจากรายการจัดเซ็ตตรงกลาง หรือค้นหาด้านซ้ายได้เลย</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-950 p-4 rounded-xl grid grid-cols-2 md:grid-cols-4 gap-3 shadow-inner border border-gray-800 mt-2">
+                        <div>
+                            <p class="text-[9px] text-gray-400 font-bold uppercase tracking-wider">ราคารวมอะไหล่</p>
+                            <p class="text-md font-bold text-white"><span id="totalRaw">0.00</span> ฿</p>
+                        </div>
+                        <div>
+                            <p class="text-[9px] text-gray-400 font-bold uppercase tracking-wider">ส่วนลดที่หัก</p>
+                            <p class="text-md font-bold text-red-400">- <span id="totalDiscount">0.00</span> ฿</p>
+                        </div>
+                        <div>
+                            <p class="text-[9px] text-gray-400 font-bold uppercase tracking-wider">ภาษี VAT (7%)</p>
+                            <p class="text-md font-bold text-blue-400">+ <span id="totalVat">0.00</span> ฿</p>
+                        </div>
+                        <div class="border-t border-dashed border-gray-800 md:border-t-0 md:border-l md:pl-3 bg-green-950/30 p-1.5 rounded-lg border border-green-900/40">
+                            <p class="text-[10px] text-green-400 font-extrabold uppercase tracking-wider">ยอดสุทธิรวม VAT</p>
+                            <p class="text-xl font-black text-green-400"><span id="totalNet">0.00</span> ฿</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        let isAdminMode = false;
+        let masterParts = [];
+        let maintenancePackages = [];
+        let billItems = [];
+        let currentSelectedCategory = 'ทั้งหมด';
+
+        const loading = document.getElementById('loading');
+        const masterForm = document.getElementById('masterForm');
+        const packageForm = document.getElementById('packageForm');
+        const masterTableBody = document.getElementById('masterTableBody');
+        const billTableBody = document.getElementById('billTableBody');
+        const searchInput = document.getElementById('searchInput');
+        const billDiscount = document.getElementById('billDiscount');
+        const emptyCartMessage = document.getElementById('emptyCartMessage');
+        const packageArea = document.getElementById('packageArea');
+        const packagePartsCheckbox = document.getElementById('packagePartsCheckbox');
+
+        function fetchInitialData() {
+            loading.classList.add('active');
+            google.script.run.withSuccessHandler(function(data) {
+                masterParts = data.masterParts;
+                maintenancePackages = data.maintenancePackages;
+                billItems = data.billItems;
+                billDiscount.value = data.savedDiscount;
+                
+                renderMasterTable();
+                renderAdminCheckboxes();
+                renderPackages();
+                renderBill();
+                loading.classList.remove('active');
+            }).getAllData();
+        }
+
+        function syncBillToSheets() {
+            google.script.run.syncBillItems(billItems, billDiscount.value);
+            renderBill();
+        }
+
+        function toggleAdminMode() {
+            if (!isAdminMode) {
+                const pin = prompt("กรุณากรอกรหัสผ่านเข้าโหมด Admin:");
+                google.script.run.withSuccessHandler(function(isCorrect) {
+                    if (isCorrect) {
+                        isAdminMode = true;
+                        document.body.classList.add('is-admin');
+                        document.getElementById('roleStatus').innerText = "🛡️ Administrator";
+                        document.getElementById('roleStatus').className = "text-xs font-bold text-red-400";
+                        document.getElementById('authBtn').innerText = "🔒 ปิดโหมด Admin";
+                    } else {
+                        alert("❌ รหัสผ่านไม่ถูกต้อง!");
+                    }
+                    renderMasterTable();
+                    renderPackages();
+                }).checkAdminPin(pin);
+            } else {
+                isAdminMode = false;
+                document.body.classList.remove('is-admin');
+                document.getElementById('roleStatus').innerText = "👤 พนักงานทั่วไป";
+                document.getElementById('roleStatus').className = "text-xs font-bold text-yellow-400";
+                document.getElementById('authBtn').innerText = "🔓 โหมด Admin";
+                cancelEditPackage();
+                cancelEditMasterPart();
+                renderMasterTable();
+                renderPackages();
+            }
+        }
+
+        function switchCategory(catName) {
+            currentSelectedCategory = catName;
+            document.querySelectorAll('.category-tab').forEach(btn => {
+                btn.className = "category-tab px-3 py-1.5 rounded-lg text-gray-400 hover:text-white transition-colors cursor-pointer";
+            });
+            document.getElementById('tab-' + catName).className = "category-tab px-3 py-1.5 rounded-lg text-white bg-red-600 transition-colors cursor-pointer";
+            renderMasterTable();
+        }
+
+        function renderAdminCheckboxes() {
+            packagePartsCheckbox.innerHTML = '';
+            masterParts.forEach(part => {
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between bg-gray-900 p-1.5 rounded border border-gray-800 text-[11px] space-x-2";
+                div.innerHTML = `
+                    <label class="flex items-center space-x-2 flex-1 cursor-pointer truncate">
+                        <input type="checkbox" data-id="${part.id}" class="part-select-chk rounded text-orange-500 focus:ring-orange-500 bg-gray-800 border-gray-700">
+                        <span class="font-mono text-gray-400 font-semibold">${part.code}</span>
+                        <span class="text-gray-300 truncate">${part.name}</span>
+                    </label>
+                    <div class="flex items-center space-x-1 whitespace-nowrap">
+                        <span class="text-[10px] text-gray-500">จำนวน:</span>
+                        <input type="number" data-id="${part.id}" value="1" min="1" class="part-qty-input w-10 text-center border border-gray-700 rounded bg-gray-800 text-white font-bold p-0.5">
+                    </div>
+                `;
+                packagePartsCheckbox.appendChild(div);
+            });
+        }
+
+        function editMasterPart(id, e) {
+            e.stopPropagation();
+            if(!isAdminMode) return;
+            const part = masterParts.find(p => p.id === id);
+            if(!part) return;
+
+            document.getElementById('editingMasterId').value = part.id;
+            document.getElementById('mCode').value = part.code;
+            document.getElementById('mName').value = part.name;
+            document.getElementById('mPrice').value = part.price;
+            document.getElementById('mCategory').value = part.category;
+
+            document.getElementById('masterFormTitle').innerText = "📝 [Admin] แก้ไขข้อมูลอะไหล่";
+            document.getElementById('submitMasterBtn').innerText = "💾 อัปเดตข้อมูลอะไหล่ชิ้นนี้";
+            document.getElementById('submitMasterBtn').className = "col-span-2 w-full mt-1 bg-blue-600 font-bold py-2 rounded-xl cursor-pointer hover:bg-blue-500 transition-colors";
+            document.getElementById('cancelEditMasterBtn').classList.remove('hidden');
+
+            document.getElementById('masterForm').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelEditMasterPart() {
+            document.getElementById('editingMasterId').value = "";
+            document.getElementById('masterForm').reset();
+            document.getElementById('masterFormTitle').innerText = "🛠️ [Admin] 1. เพิ่มอะไหล่เข้าคลังหลัก";
+            document.getElementById('submitMasterBtn').innerText = "💾 บันทึกอะไหล่ใหม่";
+            document.getElementById('submitMasterBtn').className = "col-span-2 w-full mt-1 bg-red-600 font-bold py-2 rounded-xl cursor-pointer hover:bg-red-500 transition-colors";
+            document.getElementById('cancelEditMasterBtn').classList.add('hidden');
+        }
+
+        masterForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!isAdminMode) return;
+            loading.classList.add('active');
+            
+            const id = document.getElementById('editingMasterId').value;
+            const code = document.getElementById('mCode').value.trim();
+            const name = document.getElementById('mName').value.trim();
+            const price = parseFloat(document.getElementById('mPrice').value) || 0;
+            const category = document.getElementById('mCategory').value;
+
+            google.script.run.withSuccessHandler(function(newData) {
+                masterParts = newData.masterParts;
+                cancelEditMasterPart();
+                renderMasterTable();
+                renderAdminCheckboxes();
+                loading.classList.remove('active');
+            }).saveOrUpdateMasterPart(id ? Number(id) : null, code, name, price, category);
+        });
+
+        function deleteFromMaster(id, e) {
+            e.stopPropagation();
+            if (!isAdminMode) return;
+            if(confirm("ยืนยันลบอะไหล่ชิ้นนี้ออกจากคลังหลักใน Sheets?")) {
+                loading.classList.add('active');
+                google.script.run.withSuccessHandler(function(newData) {
+                    masterParts = newData.masterParts;
+                    if(document.getElementById('editingMasterId').value == id) { cancelEditMasterPart(); }
+                    renderMasterTable();
+                    renderAdminCheckboxes();
+                    loading.classList.remove('active');
+                }).deleteMasterPart(id);
+            }
+        }
+
+        function editPackage(id, e) {
+            e.stopPropagation();
+            if(!isAdminMode) return;
+            const pkg = maintenancePackages.find(p => p.id === id);
+            if(!pkg) return;
+            
+            document.getElementById('editingPackageId').value = pkg.id;
+            document.getElementById('pName').value = pkg.name;
+            document.getElementById('pDesc').value = pkg.description || '';
+            document.getElementById('packageFormTitle').innerText = "📝 [Admin] แก้ไขเซ็ตเช็คระยะ";
+            document.getElementById('submitPkgBtn').innerText = "💾 อัปเดตข้อมูลเซ็ต";
+            document.getElementById('submitPkgBtn').className = "w-full bg-blue-600 text-white font-bold py-2 rounded-xl cursor-pointer hover:bg-blue-500 shadow-sm transition-colors";
+            document.getElementById('cancelEditPkgBtn').classList.remove('hidden');
+            
+            renderAdminCheckboxes();
+            
+            pkg.parts.forEach(pItem => {
+                const chk = packagePartsCheckbox.querySelector(`.part-select-chk[data-id="${pItem.id}"]`);
+                const inputQty = packagePartsCheckbox.querySelector(`.part-qty-input[data-id="${pItem.id}"]`);
+                if(chk) chk.checked = true;
+                if(inputQty) inputQty.value = pItem.qty;
+            });
+            
+            document.getElementById('packageForm').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelEditPackage() {
+            document.getElementById('editingPackageId').value = "";
+            document.getElementById('packageForm').reset();
+            document.getElementById('packageFormTitle').innerText = "📦 [Admin] 2. สร้างเซ็ตเช็คระยะใหม่";
+            document.getElementById('submitPkgBtn').innerText = "➕ บันทึกเซ็ตลงระบบคลาวด์";
+            document.getElementById('submitPkgBtn').className = "w-full bg-orange-600 text-white font-bold py-2 rounded-xl cursor-pointer hover:bg-orange-700 shadow-sm transition-colors";
+            document.getElementById('cancelEditPkgBtn').classList.add('hidden');
+            renderAdminCheckboxes();
+        }
+
+        packageForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            if(!isAdminMode) return;
+            
+            const pkgId = document.getElementById('editingPackageId').value;
+            const name = document.getElementById('pName').value.trim();
+            const desc = document.getElementById('pDesc').value.trim();
+            const selectedParts = [];
+            const chkBoxes = packagePartsCheckbox.querySelectorAll('.part-select-chk:checked');
+            
+            chkBoxes.forEach(cb => {
+                const partId = Number(cb.getAttribute('data-id'));
+                const qtyInput = packagePartsCheckbox.querySelector(`.part-qty-input[data-id="${partId}"]`);
+                const partQty = parseInt(qtyInput.value) || 1;
+                selectedParts.push({ id: partId, qty: partQty });
+            });
+
+            if(selectedParts.length === 0) { alert("⚠️ กรุณาเลือกอะไหล่ในเซ็ตอย่างน้อย 1 ชิ้นด้วยครับ"); return; }
+            loading.classList.add('active');
+
+            google.script.run.withSuccessHandler(function(newData) {
+                maintenancePackages = newData.maintenancePackages;
+                cancelEditPackage();
+                renderPackages();
+                loading.classList.remove('active');
+            }).saveOrUpdatePackage(pkgId ? Number(pkgId) : null, name, desc, selectedParts);
+        });
+
+        function deletePackage(id, e) {
+            e.stopPropagation();
+            if(!isAdminMode) return;
+            if(confirm("ยืนยันลบเซ็ตเช็คระยะนี้ออกจากฐานข้อมูล?")) {
+                loading.classList.add('active');
+                google.script.run.withSuccessHandler(function(newData) {
+                    maintenancePackages = newData.maintenancePackages;
+                    if(document.getElementById('editingPackageId').value == id) { cancelEditPackage(); }
+                    renderPackages();
+                    loading.classList.remove('active');
+                }).deletePackage(id);
+            }
+        }
+
+        // ปรับปรุงกล่องรายการเซ็ตตรงกลางให้ขนาดกระทัดรัด (Compact Line) อ่านง่ายคมชัด
+        function renderPackages() {
+            packageArea.innerHTML = '';
+            if (maintenancePackages.length === 0) {
+                packageArea.innerHTML = `<p class="text-xs text-gray-500 p-3 text-center font-semibold">ไม่มีข้อมูลเซ็ตเช็คระยะ</p>`;
+                return;
+            }
+            maintenancePackages.forEach(pkg => {
+                const div = document.createElement('div');
+                // ปรับขนาดกล่องลดขนาด padding ลง (p-2.5) เพื่อให้กะทัดรัดขึ้นแต่ตัวหนังสือใหญ่ชัดเจนเด่นลอย
+                div.className = "relative bg-slate-950 border border-gray-800 p-2.5 rounded-xl flex justify-between items-center text-left cursor-pointer hover:border-orange-500 hover:bg-gray-900/60 transition-all shadow-sm group";
+                div.onclick = () => { addPackageToBill(pkg.id); };
+                div.innerHTML = `
+                    <div class="pr-9 flex-1 min-w-0">
+                        <p class="font-extrabold text-xs text-white group-hover:text-orange-400 transition-colors tracking-wide truncate">${pkg.name}</p>
+                        <p class="text-[10px] text-gray-400 font-medium mt-0.5 truncate">${pkg.description || 'ไม่มีคำอธิบาย'}</p>
+                    </div>
+                    <div class="absolute top-2.5 right-2 space-x-1 flex items-center bg-slate-950/90 p-0.5 rounded border border-gray-800 admin-inline">
+                        <button onclick="editPackage(${pkg.id}, event)" class="text-gray-400 hover:text-blue-400 text-[11px] px-1 transition-colors">✏️</button>
+                        <button onclick="deletePackage(${pkg.id}, event)" class="text-gray-400 hover:text-red-400 text-[11px] px-1 transition-colors">✕</button>
+                    </div>
+                `;
+                packageArea.appendChild(div);
+            });
+        }
+
+        function addPackageToBill(pkgId) {
+            const pkg = maintenancePackages.find(p => p.id === pkgId);
+            if (!pkg) return;
+            if (pkg.parts && pkg.parts.length > 0) {
+                pkg.parts.forEach(pItem => {
+                    addToBill(Number(pItem.id), Number(pItem.qty));
+                });
+            }
+        }
+
+        function renderMasterTable() {
+            const query = searchInput.value.toLowerCase();
+            masterTableBody.innerHTML = '';
+            
+            masterParts.forEach(part => {
+                if (currentSelectedCategory !== 'ทั้งหมด' && part.category !== currentSelectedCategory) return;
+                if (part.code.toLowerCase().includes(query) || part.name.toLowerCase().includes(query)) {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-gray-900/80 border-b border-gray-900";
+                    tr.innerHTML = `
+                        <td class="p-2.5">
+                            <div class="font-mono font-bold text-gray-100 text-xs">${part.code}</div>
+                            <div class="text-gray-400 text-[10px] font-medium mt-0.5">${part.name} <span class="text-[9px] bg-gray-800 text-red-400 border border-gray-700 font-bold px-1.5 py-0.2 rounded-md ml-1">${part.category}</span></div>
+                        </td>
+                        <td class="p-2.5 text-right font-bold text-white text-xs">${part.price.toLocaleString()} ฿</td>
+                        <td class="p-2.5 text-center whitespace-nowrap">
+                            <button onclick="addToBill(${part.id}, 1)" class="bg-blue-950 text-blue-400 hover:bg-blue-600 hover:text-white border border-blue-900/60 px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-colors shadow-sm">➕ เพิ่ม</button>
+                            <button onclick="editMasterPart(${part.id}, event)" class="admin-inline bg-gray-800 text-gray-300 hover:text-white border border-gray-700 px-1.5 py-1 rounded-lg ml-1 cursor-pointer transition-colors">✏️</button>
+                            <button onclick="deleteFromMaster(${part.id}, event)" class="admin-inline bg-red-950 text-red-400 hover:bg-red-600 hover:text-white border border-red-900/60 px-1.5 py-1 rounded-lg ml-1 cursor-pointer transition-colors">🗑️</button>
+                        </td>
+                    `;
+                    masterTableBody.appendChild(tr);
+                }
+            });
+        }
+
+        function addToBill(id, qtyToAdd = 1) {
+            const part = masterParts.find(p => Number(p.id) === Number(id));
+            if (!part) return;
+            
+            const existingItem = billItems.find(item => Number(item.masterId) === Number(id));
+            if (existingItem) { 
+                existingItem.qty += Number(qtyToAdd); 
+            } else { 
+                billItems.push({ 
+                    id: Date.now() + Math.random(), 
+                    masterId: Number(part.id), 
+                    code: part.code, 
+                    name: part.name, 
+                    price: Number(part.price), 
+                    qty: Number(qtyToAdd) 
+                }); 
+            }
+            syncBillToSheets();
+        }
+
+        function renderBill() {
+            billTableBody.innerHTML = '';
+            if (billItems.length === 0) { emptyCartMessage.style.display = 'block'; calculateTotals(0); return; }
+            emptyCartMessage.style.display = 'none';
+
+            let rawSubtotal = 0;
+            billItems.forEach(item => {
+                const itemTotal = item.price * item.qty;
+                rawSubtotal += itemTotal;
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-900/60";
+                tr.innerHTML = `<td class="p-3"><div class="font-mono text-xs font-bold text-gray-200">${item.code}</div><div class="text-[10px] text-gray-400 font-medium mt-0.5">${item.name}</div></td>
+                    <td class="p-3 text-center"><input type="number" min="1" value="${item.qty}" class="w-11 text-center bg-gray-800 border border-gray-700 text-white font-bold rounded-lg p-0.5 text-xs focus:border-red-500 focus:outline-none" onchange="updateBillQty('${item.id}', this.value)"></td>
+                    <td class="p-3 text-right text-gray-300 font-semibold">${item.price.toLocaleString()} ฿</td>
+                    <td class="p-3 text-right font-bold text-white">${itemTotal.toLocaleString()} ฿</td>
+                    <td class="p-3 text-center"><button onclick="removeFromBill('${item.id}')" class="text-gray-500 hover:text-red-400 font-bold text-sm cursor-pointer transition-colors">✕</button></td>`;
+                billTableBody.appendChild(tr);
+            });
+            calculateTotals(rawSubtotal);
+        }
+
+        function updateBillQty(id, newQty) {
+            const item = billItems.find(i => i.id == id);
+            if (item) { item.qty = parseInt(newQty) || 1; syncBillToSheets(); }
+        }
+        function removeFromBill(id) {
+            billItems = billItems.filter(i => i.id != id);
+            syncBillToSheets();
+        }
+        function clearBill() {
+            if(confirm("ล้างบิลปัจจุบันทั้งหมด?")) { billItems = []; syncBillToSheets(); }
+        }
+
+        function calculateTotals(rawSubtotal) {
+            const discountPercent = parseFloat(billDiscount.value) || 0;
+            const discountAmount = rawSubtotal * (discountPercent / 100);
+            const afterDiscount = rawSubtotal - discountAmount;
+            const vatAmount = afterDiscount * 0.07;
+            const netTotal = afterDiscount + vatAmount;
+
+            document.getElementById('totalRaw').innerText = rawSubtotal.toLocaleString('th-TH',{minimumFractionDigits:2});
+            document.getElementById('totalDiscount').innerText = discountAmount.toLocaleString('th-TH',{minimumFractionDigits:2});
+            document.getElementById('totalVat').innerText = vatAmount.toLocaleString('th-TH',{minimumFractionDigits:2});
+            document.getElementById('totalNet').innerText = netTotal.toLocaleString('th-TH',{minimumFractionDigits:2});
+        }
+
+        searchInput.addEventListener('input', renderMasterTable);
+        billDiscount.addEventListener('input', () => { google.script.run.syncBillItems(billItems, billDiscount.value); renderBill(); });
+
+        window.onload = fetchInitialData;
+    </script>
+</body>
+</html>
